@@ -1,0 +1,54 @@
+import cv2
+
+# Load local pre-installed tracking files (No internet needed)
+face_cascade = cv2.CascadeClassifier(cv2.data.haarcascades + 'haarcascade_frontalface_default.xml')
+mouth_cascade = cv2.CascadeClassifier(cv2.data.haarcascades + 'haarcascade_smile.xml')
+
+# Connect to the webcam
+cap = cv2.VideoCapture(0)
+
+if not cap.isOpened():
+    print("Error: Could not access the webcam.")
+    exit()
+
+print("Tracking System Active. Press 'q' on the video window to close.")
+
+while True:
+    ret, frame = cap.read()
+    if not ret:
+        break
+
+    # Mirror view layout
+    frame = cv2.flip(frame, 1)
+    gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+    
+    # Track Face Coordinates
+    faces = face_cascade.detectMultiScale(gray, scaleFactor=1.3, minNeighbors=5)
+
+    for (x, y, w, h) in faces:
+        # Render Blue Face Frame
+        cv2.rectangle(frame, (x, y), (x + w, y + h), (255, 0, 0), 2)
+        
+        # Isolate lower half of face for mouth tracking
+        roi_gray = gray[y + int(h/2):y + h, x:x + w]
+        roi_color = frame[y + int(h/2):y + h, x:x + w]
+        
+        # Track Mouth within the Isolated Region
+        mouths = mouth_cascade.detectMultiScale(roi_gray, scaleFactor=1.8, minNeighbors=15)
+        
+        for (mx, my, mw, mh) in mouths:
+            # Render Green Mouth Target Box
+            cv2.rectangle(roi_color, (mx, my), (mx + mw, my + mh), (0, 255, 0), 2)
+            cv2.putText(frame, "Mouth/Tongue", (x + mx, y + int(h/2) + my - 10), 
+                        cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 255, 0), 2)
+            break 
+
+    # Render video stream output window
+    cv2.imshow('Instant Local Face & Mouth Tracker', frame)
+
+    if cv2.waitKey(1) & 0xFF == ord('q'):
+        break
+
+cap.release()
+cv2.destroyAllWindows()
+
